@@ -68,6 +68,10 @@
   #f input{flex:1 1 100%;margin:0;min-height:54px}
   #f button{flex:1;margin:0}
   #skip,#pv,#reset{background:#ffffff22;color:inherit}
+  .hint{display:flex;gap:10px;align-items:center;text-align:left;background:#ffffff14;border-radius:12px;padding:10px;margin:10px 0;animation:slide .4s both}
+  .hint img{width:56px;height:56px;border-radius:8px;flex:none;object-fit:cover}
+  .hint div{min-width:0;overflow-wrap:anywhere}
+  #hpv{margin:0 0 0 auto;padding:0;width:44px;min-height:44px;flex:none;border-radius:50%}
   .mode{line-height:1.25;padding:14px 16px}
   .mode small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:3px}
   .alt{background:#ffffff22;color:inherit}
@@ -180,7 +184,7 @@ function seededRng(str){                       // same seed -> same sequence on 
 const dailyWords = k => shuffle(CORE, seededRng("songdive-" + k)).slice(0, ROUNDS);
 const tierOf = pts => ({ 30: 1, 60: 2, 85: 3, 100: 4 }[pts] || 0);
 const jget = (k, d = null) => { try { return JSON.parse(store(k)) ?? d; } catch { return d; } };
-const compact = l => ({ word: l.word, pts: l.pts, song: l.song ? { title: l.song.title, artist: { name: l.song.artist.name }, album: { cover_medium: coverOf(l.song) } } : null });
+const compact = l => ({ word: l.word, pts: l.pts, hint: l.hint || null, song: l.song ? { title: l.song.title, artist: { name: l.song.artist.name }, album: { cover_medium: coverOf(l.song) } } : null });
 function streak(){
   const hist = new Set(jget("dhist", []));
   let d = new Date(); if (!hist.has(utcDay(d))) d = new Date(d - 864e5);
@@ -229,6 +233,7 @@ function store(k, v){ try { if (v === undefined) return localStorage.getItem("so
 
 function play(){
   left = SECONDS; busy = false; over = false; updateHud();
+  loadHint(words[round]);                // fetch a suggestion in the background, in case they miss
   document.body.classList.add("playing");
   if (mode === "daily") store("dsave-" + dkey, JSON.stringify({ log: log.map(compact), next: round, inRound: true }));
   app.innerHTML = `<p class="muted">Word ${round+1} of ${ROUNDS} · ${depth}m</p>
@@ -349,6 +354,36 @@ function stopAudio(){
   if (audio) { audio.pause(); audio = null; }
   if ($("pv")) $("pv").textContent = "▶ Preview";
 }
+// Suggestions for missed words: the best-known song with the word in its title (no remixes or live cuts)
+const hintCache = {};
+function loadHint(word){
+  if (!hintCache[word]) hintCache[word] = deezer(`track:"${word}"`).then(rs => {
+    const ok = rs.filter(t => t.artist && hasWord(t.title, word) && !/remix|live|version|karaoke|cover|instrumental|remaster|acoustic|edit\b/i.test(t.title))
+                 .sort((a, b) => b.rank - a.rank);
+    return ok[0] || null;
+  }).catch(() => { delete hintCache[word]; return null; });
+  return hintCache[word];
+}
+function showHint(entry){
+  const el = $("hint");
+  loadHint(entry.word).then(h => {
+    if (h) entry.hint = { title: h.title, artist: h.artist.name };    // kept for the end-of-dive summary
+    if (!el || !el.isConnected) return;
+    if (!h) { el.remove(); return; }
+    const cover = coverOf(h);
+    el.innerHTML = (cover ? `<img src="${esc(cover)}" alt="">` : "") +
+      `<div><span class="muted">💡 You could have said</span><br><b>${esc(h.title)}</b><br><span class="muted">${esc(h.artist.name)}</span></div>` +
+      (h.preview ? `<button id="hpv" aria-label="Play preview">▶</button>` : "");
+    if ($("hpv")) $("hpv").onclick = () => {
+      const btn = $("hpv");
+      if (audio && !audio.paused) { stopAudio(); btn.textContent = "▶"; return; }
+      audio = new Audio(h.preview);
+      audio.onended = () => { if (btn.isConnected) btn.textContent = "▶"; };
+      audio.play().catch(() => {});
+      btn.textContent = "⏸";
+    };
+  });
+}
 const coverOf =s => s && s.album && (s.album.cover_medium || s.album.cover_big || s.album.cover) || "";
 
 function finish(song){
@@ -358,7 +393,8 @@ function finish(song){
   const tier = { 30: 1, 60: 2, 85: 3, 100: 4 }[pts] || 0;
   const from = depth;
   depth += pts; updateHud();
-  log.push({ word: words[round], song, pts });
+  const entry = { word: words[round], song, pts };
+  log.push(entry);
   if (mode === "daily") store("dsave-" + dkey, JSON.stringify({ log: log.map(compact), next: round + 1, inRound: false }));
   document.body.style.background = `hsl(206 80% ${Math.max(5, 14 - depth/70)}%)`;
   app.innerHTML = `<div class="pts ${tier ? "" : "miss"}" id="pts">${pts ? "+0m" : "0m"}</div>
@@ -380,9 +416,11 @@ function finish(song){
     </div>
     ${coverOf(song) ? `<img class="cover" src="${esc(coverOf(song))}" alt="Album cover">` : ""}
     <p>${song ? `${esc(song.title)} — ${esc(song.artist.name)}` : `No song for "${words[round]}"`}</p>
+    ${song ? "" : `<div class="hint" id="hint"><span class="muted">💡 Finding a suggestion…</span></div>`}
     ${song && song.preview ? `<button id="pv">▶ Preview</button>` : ""}
     <button id="next">${round+1 < ROUNDS ? "Next word" : "Surface"}</button>`;
   stopAudio();
+  if (!song) showHint(entry);
   celebrate(pts, tier);
   animateDive(from, depth);
   if ($("pv")) $("pv").onclick = () => {
@@ -412,7 +450,7 @@ function end(){
 function summary({ daily, isBest = false, prev = 0 }){
   document.body.classList.remove("playing"); stopAudio(); clearInterval(cdTimer); updateHud();
   const best = Number(store("best")) || 0;
-  const rows = log.map(l => `<div class="row">${coverOf(l.song) ? `<img src="${esc(coverOf(l.song))}" alt="">` : ""}<div><b>${l.word}</b> · ${l.pts}m<br><span class="muted">${l.song ? esc(l.song.title)+" — "+esc(l.song.artist.name) : "—"}</span></div></div>`).join("");
+  const rows = log.map(l => `<div class="row">${coverOf(l.song) ? `<img src="${esc(coverOf(l.song))}" alt="">` : ""}<div><b>${l.word}</b> · ${l.pts}m<br><span class="muted">${l.song ? esc(l.song.title)+" — "+esc(l.song.artist.name) : l.hint ? `💡 ${esc(l.hint.title)} — ${esc(l.hint.artist)}` : "—"}</span></div></div>`).join("");
   app.innerHTML = `<p class="muted">${daily ? `📅 Daily Dive #${dayNum(dkey)}` : "🎲 Practice dive"}</p>
     <div class="word" style="text-transform:none">${depth}m</div>` +
     (isBest ? `<div class="badge t4">🏆 New high score!</div><p class="muted">${prev ? `Previous best ${prev}m` : "Your first practice score"}</p>`
