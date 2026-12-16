@@ -68,7 +68,10 @@
   #f input{flex:1 1 100%;margin:0;min-height:54px}
   #f button{flex:1;margin:0}
   #skip,#pv,#reset{background:#ffffff22;color:inherit}
-  #go,#again,#next,#pv,#reset{display:block;width:100%;min-height:54px;margin:8px 0}
+  .mode{line-height:1.25;padding:14px 16px}
+  .mode small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:3px}
+  .alt{background:#ffffff22;color:inherit}
+  #go,#daily,#again,#next,#pv,#reset,#share,#menu{display:block;width:100%;min-height:54px;margin:8px 0}
   .cover{width:min(56vw,240px);height:auto;aspect-ratio:1}
   .playing #tag{display:none}
   @media (max-height:700px){
@@ -81,65 +84,38 @@
 </head>
 <body>
 <main>
-  <h1>🎵 Song Dive</h1>
+  <h1 id="title" role="button" tabindex="0" style="cursor:pointer" title="Back to menu">🎵 Song Dive</h1>
   <div class="muted" id="tag">Name a song with the word in its title. Rarer songs dive deeper.</div>
   <div id="hud"></div>
   <div id="app"></div>
 </main>
 <script>
-const WORDS = [...new Set(`love night rain heart fire summer dream blue girl home dance sun moon time money river angel road sweet baby golden world star crazy tonight light black paradise city alone
-winter spring autumn morning midnight sunday monday friday saturday yesterday tomorrow today forever never always again together tears smile kiss touch eyes hands
-mind soul body bones blood skin face hair wings wild free fly flying falling fall rise rising burn burning ice snow storm thunder lightning wind ocean sea sky cloud clouds
-rainbow sunshine sunset sunrise shadow shadows ghost devil heaven hell god king queen prince princess lady man woman boy mother father brother sister child children
-friend friends lover stranger strangers wonder magic miracle secret secrets story stories song songs music radio rock roll rhythm beat drum guitar piano violin
-dancing singing waiting running walking talking calling crying lying dying living loving feeling breaking shaking moving turning learning burning chasing
-red green white yellow pink purple silver gold diamond diamonds crystal glass mirror stone rose roses flower flowers garden tree trees forest mountain mountains valley
-desert island beach shore bridge street streets town village country road highway train plane car taxi ride driver rider cowboy outlaw soldier sailor pirate hero
-war peace freedom power glory victory fight fighter champion survivor believer dreamer runaway rebel revolution riot hungry thirsty lonely lonesome broken lost found
-empty full young old new last first only one two three four five six seven eight nine ten hundred thousand million double half whole
-good bad best worst better beautiful ugly pretty sexy cool hot cold warm dirty clean sweet bitter sour crazy mad sad happy lucky
-home house door window room wall floor kitchen bed pillow blanket coffee tea wine whiskey beer vodka champagne cigarette smoke
-mercy grace faith hope trust truth lies lie sin saint holy sacred paradise promise promises memory memories moment moments feeling emotion passion desire temptation
-gravity universe planet planets galaxy space rocket orbit comet cosmic electric neon digital robot machine engine motor
-black white gray grey dark darkness light lights fire flame flames spark sparks glow shine shining shimmer
-mama papa daddy honey sugar candy cherry apple lemon orange peach strawberry cake pie bread
-dog dogs cat cats horse horses bird birds eagle dove crow wolf wolves lion tiger bear fox snake spider butterfly bee fish whale shark monkey
-paris london york california texas tennessee georgia carolina virginia chicago memphis vegas hollywood broadway london africa america
-kids baby babe darling sweetheart angel angels beauty beast monster monsters circus carnival party parties club clubs
-hotel motel cabin church bar saloon jail prison castle kingdom empire tower
-song dance waltz tango twist shout rock jive swing groove funk soul blues jazz country
-hold holding take taking give giving keep keeping leave leaving stay staying come coming go going
-whisper whispers scream screaming silence sound sounds noise echo voice voices
-number letter letters postcard photograph picture pictures movie movies film television
-clock watch hour hours minute minutes second days years week weekend birthday christmas halloween
-money cash dollar dollars penny pennies rich poor gold price
-boat ship ships anchor harbor lighthouse wave waves tide tides water
-sleep sleeping awake wake wakeup nightmare dreams dreaming lullaby
-thunder rainy sunny cloudy foggy misty frozen melting drowning
-bad boys girls
-`.split(/\s+/).filter(Boolean))];
+// CORE: words with hundreds of well-known songs, so almost anyone can answer. Daily Dive uses only these.
+// EXTRA: still common, but a bit narrower. Practice mixes in a couple.
+const CORE = [...new Set(`love heart night baby girl dream time life world fire rain sun blue home summer dance light sweet crazy angel money star moon road day man woman boy little black red white gold rock music song party tonight forever always never again free wild good bad hold tell feel want need know believe remember alone kiss eyes hands tears sky sea river city king queen hell heaven devil god paradise rainbow sunshine hello goodbye mama friend stay run fly fall falling dancing burning ride long last first happy beautiful sorry together stand break broken lost found golden diamond winter midnight morning yesterday tomorrow today sunday monday friday saturday lonely easy hot cold high down honey sugar shine rose flower wind storm thunder ocean island america london highway fool lady gone away blind cry shout touch`.split(/\s+/).filter(Boolean))];
+const EXTRA = [...new Set(`green yellow pink silver purple snow ice ghost shadow magic secret wonder mercy grace hope faith trust truth lies sin saint memory whisper silence lightning cowboy soldier hero rebel war peace freedom power glory victory champion runaway stranger lover sister brother father mother children kids darling sweetheart beauty monster circus carnival california texas tennessee georgia chicago memphis vegas hollywood africa paris york hour minute weekend birthday christmas door window mirror glass stone bridge street house hotel candy cherry apple lemon peach coffee wine whiskey champagne radio guitar piano drum rhythm beat jazz blues funk soul groove twist tango mad sad lucky hungry sleep awake waves water boat ship dog cat horse bird wolf lion tiger bear fish rocket planet universe electric machine robot neon`.split(/\s+/).filter(Boolean))];
+const WORDS = [...CORE, ...EXTRA];
 
-// Pick words, avoiding ones from the last few games
+// Practice: mostly very common words (5 of 7), plus 2 from the wider list, avoiding the last few games
 function pickWords(){
   let recent = [];
   try { recent = JSON.parse(store("recent") || "[]"); } catch {}
-  let pool = WORDS.filter(w => !recent.includes(w));
-  if (pool.length < ROUNDS) { pool = WORDS; recent = []; }
-  const picked = shuffle(pool).slice(0, ROUNDS);
-  store("recent", JSON.stringify([...recent, ...picked].slice(-Math.floor(WORDS.length * 0.6))));
+  const fresh = list => { const p = list.filter(w => !recent.includes(w)); return shuffle(p.length >= 5 ? p : list); };
+  const picked = shuffle([...fresh(CORE).slice(0, 5), ...fresh(EXTRA).slice(0, 2)]);
+  store("recent", JSON.stringify([...recent, ...picked].slice(-Math.floor(WORDS.length * 0.5))));
   return picked;
 }
 const ROUNDS = 7, SECONDS = 25;
 const app = document.getElementById("app");
-let words, round, depth, log, left, timer, busy, over, inDive = false;
+let words, round, depth, log, left, timer, busy, over, cdTimer, inDive = false;
 
 // Always-visible score bar: overall total includes the dive in progress
 function updateHud(){
   const total = (Number(store("total")) || 0) + (inDive ? depth : 0);
-  const games = Number(store("games")) || 0, best = Math.max(Number(store("best")) || 0, inDive ? depth : 0);
+  const games = Number(store("games")) || 0, best = Math.max(Number(store("best")) || 0, inDive && mode === "practice" ? depth : 0);
   $("hud").innerHTML = `<span>Overall <b>${total.toLocaleString()}m</b></span>` +
     (inDive ? `<span>This dive <b>${depth}m</b></span>` : `<span>${games} dive${games === 1 ? "" : "s"}</span>`) +
-    `<span>Best <b>${best}m</b></span>`;
+    (inDive && mode === "daily" ? `<span>Daily <b>#${dayNum(dkey)}</b></span>` : `<span>Best <b>${best}m</b></span>`);
 }
 
 const $ = id => document.getElementById(id);
@@ -189,24 +165,72 @@ function score(rank){
   return [100, "One in a krillion"];
 }
 
-function shuffle(a){ a = [...a]; for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function shuffle(a, r = Math.random){ a = [...a]; for (let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+// ---- Modes: Daily Dive (same words for everyone, by UTC date) and Practice ----
+let mode = "practice", dkey = "";
+const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+const dayNum = k => Math.round((Date.parse(k) - Date.parse("2026-12-01")) / 864e5) + 1;
+function seededRng(str){                       // same seed -> same sequence on every device
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  let a = h >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const dailyWords = k => shuffle(CORE, seededRng("songdive-" + k)).slice(0, ROUNDS);
+const tierOf = pts => ({ 30: 1, 60: 2, 85: 3, 100: 4 }[pts] || 0);
+const jget = (k, d = null) => { try { return JSON.parse(store(k)) ?? d; } catch { return d; } };
+const compact = l => ({ word: l.word, pts: l.pts, song: l.song ? { title: l.song.title, artist: { name: l.song.artist.name }, album: { cover_medium: coverOf(l.song) } } : null });
+function streak(){
+  const hist = new Set(jget("dhist", []));
+  let d = new Date(); if (!hist.has(utcDay(d))) d = new Date(d - 864e5);
+  let n = 0; while (hist.has(utcDay(d))) { n++; d = new Date(d - 864e5); }
+  return n;
+}
 
 function home(){
-  updateHud();
-  document.body.classList.remove("playing");
+  updateHud(); clearInterval(cdTimer);
+  document.body.classList.remove("playing"); document.body.style.background = "";
   const best = Number(store("best")) || 0, total = Number(store("total")) || 0, games = Number(store("games")) || 0;
-  app.innerHTML = `<p class="muted">${ROUNDS} words · ${SECONDS} seconds each${best ? ` · best ${best}m` : ""}</p>
-    <p class="muted">Answer in one box, like: <b>song - artist</b></p>
-    ${games ? `<div class="row" style="display:block"><b>Overall: ${total.toLocaleString()}m</b><br><span class="muted">${games} dive${games === 1 ? "" : "s"} · average ${Math.round(total/games)}m · best ${best}m</span></div>` : ""}
-    <button id="go">Start dive</button>${games ? `<button id="reset" style="background:#ffffff22;color:inherit">Reset stats</button>` : ""}`;
-  if ($("reset")) $("reset").onclick = () => { if (confirm("Reset your overall score and stats?")) { ["best","total","games"].forEach(k => store(k, "0")); home(); } };
-  $("go").onclick = () => { words = pickWords(); round = 0; depth = 0; log = []; inDive = true; play(); };
+  const today = utcDay(), done = jget("d-" + today), st = streak();
+  app.innerHTML = `<p class="muted">${ROUNDS} words · ${SECONDS} seconds each · answer like <b>song - artist</b></p>
+    <button id="daily" class="mode">📅 Daily Dive #${dayNum(today)}<small>${done ? `Played today · ${done.depth}m, tap to view` : "Same 7 words for everyone today · one attempt"}${st ? ` · 🔥 ${st}-day streak` : ""}</small></button>
+    <button id="go" class="mode alt">🎲 Practice dive<small>Random words, unlimited tries${best ? ` · beat your best of ${best}m` : ""}</small></button>
+    ${games ? `<div class="row" style="display:block"><b>Overall: ${total.toLocaleString()}m</b><br><span class="muted">${games} dive${games === 1 ? "" : "s"} · average ${Math.round(total/games)}m · practice best ${best}m</span></div>` : ""}
+    ${games ? `<button id="reset" class="alt">Reset stats</button>` : ""}`;
+  if ($("reset")) $("reset").onclick = () => { if (confirm("Reset your overall score and practice best?")) { ["best","total","games"].forEach(k => store(k, "0")); home(); } };
+  $("daily").onclick = startDaily;
+  $("go").onclick = startPractice;
+}
+
+function startPractice(){
+  mode = "practice"; words = pickWords(); round = 0; depth = 0; log = []; inDive = true;
+  document.body.style.background = "";
+  play();
+}
+
+function startDaily(){
+  mode = "daily"; dkey = utcDay();
+  const done = jget("d-" + dkey);
+  if (done) { depth = done.depth; log = done.log; inDive = false; return summary({ daily: true }); }   // one attempt per day
+  words = dailyWords(dkey);
+  const s = jget("dsave-" + dkey);
+  if (s && s.log) {                                  // resume a dive you left part-way
+    log = s.log; let r = s.next;
+    if (s.inRound) { log.push({ word: words[r], song: null, pts: 0 }); r++; }   // leaving mid-word counts as a miss
+    round = r; depth = log.reduce((a, l) => a + l.pts, 0);
+  } else { round = 0; depth = 0; log = []; }
+  inDive = true;
+  if (round >= ROUNDS) return end();
+  document.body.style.background = `hsl(206 80% ${Math.max(5, 14 - depth/70)}%)`;
+  play();
 }
 function store(k, v){ try { if (v === undefined) return localStorage.getItem("songdive-"+k); localStorage.setItem("songdive-"+k, v); } catch {} }
 
 function play(){
   left = SECONDS; busy = false; over = false; updateHud();
   document.body.classList.add("playing");
+  if (mode === "daily") store("dsave-" + dkey, JSON.stringify({ log: log.map(compact), next: round, inRound: true }));
   app.innerHTML = `<p class="muted">Word ${round+1} of ${ROUNDS} · ${depth}m</p>
     <div class="word">${words[round]}</div><div class="bar"><div id="bar" style="width:100%"></div></div>
     <form id="f"><input id="guess" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Song - Artist"><button id="sub">Dive</button><button type="button" id="skip">Skip</button></form>
@@ -335,6 +359,7 @@ function finish(song){
   const from = depth;
   depth += pts; updateHud();
   log.push({ word: words[round], song, pts });
+  if (mode === "daily") store("dsave-" + dkey, JSON.stringify({ log: log.map(compact), next: round + 1, inRound: false }));
   document.body.style.background = `hsl(206 80% ${Math.max(5, 14 - depth/70)}%)`;
   app.innerHTML = `<div class="pts ${tier ? "" : "miss"}" id="pts">${pts ? "+0m" : "0m"}</div>
     <div class="pips">${[1,2,3,4].map(i => `<i class="${i <= tier ? "on" : ""}" style="animation-delay:${(0.4 + i*0.13).toFixed(2)}s"></i>`).join("")}</div>
@@ -371,16 +396,58 @@ function finish(song){
 }
 
 function end(){
-  if (depth > (Number(store("best"))||0)) store("best", depth);
+  const daily = mode === "daily", prev = Number(store("best")) || 0;
   store("total", (Number(store("total"))||0) + depth);
   store("games", (Number(store("games"))||0) + 1);
+  let isBest = false;
+  if (daily) {
+    store("d-" + dkey, JSON.stringify({ depth, log: log.map(compact) }));
+    store("dsave-" + dkey, "");
+    const h = jget("dhist", []); if (!h.includes(dkey)) store("dhist", JSON.stringify([...h, dkey].slice(-400)));
+  } else if (depth > prev) { store("best", depth); isBest = true; }
   inDive = false; updateHud();
-  document.body.classList.remove("playing");
-  app.innerHTML = `<div class="word">${depth}m</div>` +
-    log.map(l => `<div class="row">${coverOf(l.song) ? `<img src="${esc(coverOf(l.song))}" alt="">` : ""}<div><b>${l.word}</b> · ${l.pts}m<br><span class="muted">${l.song ? esc(l.song.title)+" — "+esc(l.song.artist.name) : "—"}</span></div></div>`).join("") +
-    `<button id="again">Dive again</button>`;
-  $("again").onclick = () => { document.body.style.background = ""; home(); };
+  summary({ daily, isBest, prev });
 }
+
+function summary({ daily, isBest = false, prev = 0 }){
+  document.body.classList.remove("playing"); stopAudio(); clearInterval(cdTimer); updateHud();
+  const best = Number(store("best")) || 0;
+  const rows = log.map(l => `<div class="row">${coverOf(l.song) ? `<img src="${esc(coverOf(l.song))}" alt="">` : ""}<div><b>${l.word}</b> · ${l.pts}m<br><span class="muted">${l.song ? esc(l.song.title)+" — "+esc(l.song.artist.name) : "—"}</span></div></div>`).join("");
+  app.innerHTML = `<p class="muted">${daily ? `📅 Daily Dive #${dayNum(dkey)}` : "🎲 Practice dive"}</p>
+    <div class="word" style="text-transform:none">${depth}m</div>` +
+    (isBest ? `<div class="badge t4">🏆 New high score!</div><p class="muted">${prev ? `Previous best ${prev}m` : "Your first practice score"}</p>`
+            : daily ? "" : `<p class="muted">Your best: ${best}m${best > depth ? ` · ${best - depth}m to beat it` : ""}</p>`) +
+    rows +
+    (daily ? `<button id="share">Share result</button><p class="muted" id="cdtext"></p><button id="menu" class="alt">Menu</button>`
+           : `<button id="again">Dive again with new words</button><button id="menu" class="alt">Menu</button>`);
+  $("menu").onclick = home;
+  if ($("again")) $("again").onclick = startPractice;
+  if (daily) {
+    $("share").onclick = async () => {
+      const grid = log.map(l => ["⬛","🟦","🟩","🟨","🟧"][tierOf(l.pts)]).join("");
+      const text = `Song Dive #${dayNum(dkey)} · ${depth}m\n${grid}` + (/^https?:/.test(location.href) ? `\n${location.href}` : "");
+      try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+      try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied!"; } catch { prompt("Copy your result:", text); }
+    };
+    const tick = () => {
+      const el = $("cdtext"); if (!el) return clearInterval(cdTimer);
+      const n = new Date(), s = Math.floor((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n) / 1000);
+      const p = x => String(x).padStart(2, "0");
+      el.textContent = `Next daily dive in ${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)} (new words at 00:00 UTC)`;
+    };
+    tick(); cdTimer = setInterval(tick, 1000);
+  }
+}
+// Tapping the title goes back to the menu (asks first if a dive is in progress)
+function toMenu(){
+  if (inDive && !confirm(mode === "daily" ? "Leave this dive? Your Daily Dive progress is saved, but the word you're on will count as a miss." : "Leave this dive? Your progress in this practice dive will be lost.")) return;
+  over = true; clearInterval(timer); stopAudio();     // 'over' stops a pending answer check from jumping back in
+  inDive = false;
+  home();
+}
+$("title").onclick = toMenu;
+$("title").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toMenu(); } };
+
 home();
 </script>
 </body>
