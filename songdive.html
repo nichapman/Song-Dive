@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Song Dive</title>
+<style>
+  body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;color:#eaf6ff;background:#06263f;transition:background 1s}
+  main{max-width:460px;margin:auto;padding:24px 16px;text-align:center}
+  h1{margin:0 0 4px}
+  .muted{opacity:.7;font-size:14px}
+  .word{font-size:52px;font-weight:800;margin:20px 0;text-transform:uppercase;overflow-wrap:anywhere}
+  input{box-sizing:border-box;width:100%;padding:14px;font-size:16px;border-radius:12px;border:0;margin:8px 0}
+  button{padding:12px 20px;font-size:16px;font-weight:700;border-radius:12px;border:0;background:#ff8a65;color:#2b0d03;margin:4px;cursor:pointer}
+  button:disabled{opacity:.5}
+  .bar{height:8px;background:#ffffff22;border-radius:4px;overflow:hidden}
+  .bar div{height:100%;background:#7fe7ff}
+  .row{background:#ffffff14;border-radius:10px;padding:10px;margin:6px 0;text-align:left}
+  #msg{min-height:44px}
+  #hud{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:8px;padding:10px 12px;margin:12px -16px;background:#031829ee;backdrop-filter:blur(6px);font-size:14px;border-bottom:1px solid #ffffff22}
+  #hud b{font-size:16px}
+  .pts{font-size:68px;font-weight:800;margin:10px 0 4px;animation:pop .55s cubic-bezier(.2,1.6,.4,1) both}
+  .pts.miss{color:#8fa3b3;animation:shake .45s both}
+  @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+  @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+  .pips{display:flex;justify-content:center;gap:8px;margin:6px 0 12px}
+  .pips i{width:14px;height:14px;border-radius:50%;background:#ffffff22}
+  .pips i.on{background:#ffd166;animation:fill .4s both}
+  @keyframes fill{from{transform:scale(0)}60%{transform:scale(1.5)}to{transform:scale(1)}}
+  .badge{display:inline-block;padding:7px 18px;border-radius:999px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;animation:slide .5s .45s both}
+  @keyframes slide{from{transform:translateY(14px) scale(.8);opacity:0}to{transform:none;opacity:1}}
+  .t0{background:#ffffff22;color:#c4d2dd}
+  .t1{background:#7fe7ff;color:#04202e}
+  .t2{background:#5ef2a8;color:#04200f}
+  .t3{background:#ffd166;color:#2b1d00;font-size:18px}
+  .t4{background:linear-gradient(90deg,#ff8a65,#ffd166,#ff8a65);background-size:200% 100%;color:#2b0d03;font-size:20px;
+      animation:slide .5s .45s both,shine 1.8s linear infinite,glow 1.2s ease-in-out infinite}
+  @keyframes shine{to{background-position:200% 0}}
+  @keyframes glow{0%,100%{box-shadow:0 0 6px #ffd16688}50%{box-shadow:0 0 26px #ffd166}}
+  .bubble{position:fixed;bottom:-30px;border-radius:50%;border:2px solid #ffffff88;background:#ffffff14;pointer-events:none;z-index:10;animation:rise linear forwards}
+  @keyframes rise{to{transform:translateY(-115vh);opacity:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  .cover{width:200px;height:200px;border-radius:12px;display:block;margin:12px auto;background:#ffffff14;object-fit:cover}
+  .row{display:flex;gap:10px;align-items:center}
+  .row img{width:48px;height:48px;border-radius:6px;flex:none;object-fit:cover}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎵 Song Dive</h1>
+  <div class="muted">Name a song with the word in its title. Rarer songs dive deeper.</div>
+  <div id="hud"></div>
+  <div id="app"></div>
+</main>
+<script>
+const WORDS = [...new Set(`love night rain heart fire summer dream blue girl home dance sun moon time money river angel road sweet baby golden world star crazy tonight light black paradise city alone
+winter spring autumn morning midnight sunday monday friday saturday yesterday tomorrow today forever never always again together tears smile kiss touch eyes hands
+mind soul body bones blood skin face hair wings wild free fly flying falling fall rise rising burn burning ice snow storm thunder lightning wind ocean sea sky cloud clouds
+rainbow sunshine sunset sunrise shadow shadows ghost devil heaven hell god king queen prince princess lady man woman boy mother father brother sister child children
+friend friends lover stranger strangers wonder magic miracle secret secrets story stories song songs music radio rock roll rhythm beat drum guitar piano violin
+dancing singing waiting running walking talking calling crying lying dying living loving feeling breaking shaking moving turning learning burning chasing
+red green white yellow pink purple silver gold diamond diamonds crystal glass mirror stone rose roses flower flowers garden tree trees forest mountain mountains valley
+desert island beach shore bridge street streets town village country road highway train plane car taxi ride driver rider cowboy outlaw soldier sailor pirate hero
+war peace freedom power glory victory fight fighter champion survivor believer dreamer runaway rebel revolution riot hungry thirsty lonely lonesome broken lost found
+empty full young old new last first only one two three four five six seven eight nine ten hundred thousand million double half whole
+good bad best worst better beautiful ugly pretty sexy cool hot cold warm dirty clean sweet bitter sour crazy mad sad happy lucky
+home house door window room wall floor kitchen bed pillow blanket coffee tea wine whiskey beer vodka champagne cigarette smoke
+mercy grace faith hope trust truth lies lie sin saint holy sacred paradise promise promises memory memories moment moments feeling emotion passion desire temptation
+gravity universe planet planets galaxy space rocket orbit comet cosmic electric neon digital robot machine engine motor
+black white gray grey dark darkness light lights fire flame flames spark sparks glow shine shining shimmer
+mama papa daddy honey sugar candy cherry apple lemon orange peach strawberry cake pie bread
+dog dogs cat cats horse horses bird birds eagle dove crow wolf wolves lion tiger bear fox snake spider butterfly bee fish whale shark monkey
+paris london york california texas tennessee georgia carolina virginia chicago memphis vegas hollywood broadway london africa america
+kids baby babe darling sweetheart angel angels beauty beast monster monsters circus carnival party parties club clubs
+hotel motel cabin church bar saloon jail prison castle kingdom empire tower
+song dance waltz tango twist shout rock jive swing groove funk soul blues jazz country
+hold holding take taking give giving keep keeping leave leaving stay staying come coming go going
+whisper whispers scream screaming silence sound sounds noise echo voice voices
+number letter letters postcard photograph picture pictures movie movies film television
+clock watch hour hours minute minutes second days years week weekend birthday christmas halloween
+money cash dollar dollars penny pennies rich poor gold price
+boat ship ships anchor harbor lighthouse wave waves tide tides water
+sleep sleeping awake wake wakeup nightmare dreams dreaming lullaby
+thunder rainy sunny cloudy foggy misty frozen melting drowning
+bad boys girls
+`.split(/\s+/).filter(Boolean))];
+
+// Pick words, avoiding ones from the last few games
+function pickWords(){
+  let recent = [];
+  try { recent = JSON.parse(store("recent") || "[]"); } catch {}
+  let pool = WORDS.filter(w => !recent.includes(w));
+  if (pool.length < ROUNDS) { pool = WORDS; recent = []; }
+  const picked = shuffle(pool).slice(0, ROUNDS);
+  store("recent", JSON.stringify([...recent, ...picked].slice(-Math.floor(WORDS.length * 0.6))));
+  return picked;
+}
+const ROUNDS = 7, SECONDS = 25;
+const app = document.getElementById("app");
+let words, round, depth, log, left, timer, busy, over, inDive = false;
+
+// Always-visible score bar: overall total includes the dive in progress
+function updateHud(){
+  const total = (Number(store("total")) || 0) + (inDive ? depth : 0);
+  const games = Number(store("games")) || 0, best = Math.max(Number(store("best")) || 0, inDive ? depth : 0);
+  $("hud").innerHTML = `<span>Overall <b>${total.toLocaleString()}m</b></span>` +
+    (inDive ? `<span>This dive <b>${depth}m</b></span>` : `<span>${games} dive${games === 1 ? "" : "s"}</span>`) +
+    `<span>Best <b>${best}m</b></span>`;
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+  .replace(/\(.*?\)|\[.*?\]/g," ").replace(/\s-\s.*$/,"").replace(/\b(feat|ft)\b.*$/,"")
+  .replace(/['’]/g,"").replace(/[&+]/g," and ").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+// Fuzzy comparison: ignore "and"/"the"/spacing, tolerate small typos
+const key = s => norm(s).split(" ").filter(w => w !== "and" && w !== "the").join("");
+function lev(a, b){
+  const d = Array.from({length: a.length+1}, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+const close = (a, b) => a === b || lev(a, b) <= Math.floor(Math.max(a.length, b.length) * 0.15);
+const sameArtist = (a, b) => { a = key(a); b = key(b); return close(a, b) || (Math.min(a.length, b.length) > 3 && (a.includes(b) || b.includes(a))); };
+// Featured artists: named in the title, e.g. "Song (feat. A & B)"
+const featuredIn = t => {
+  const m = t.title.match(/\b(?:feat\.?|ft\.?|featuring|with)\s+([^)\]]+)/i);
+  return m ? m[1].split(/\s*(?:,|&|\+|\band\b)\s*/i) : [];
+};
+const artistOk = (t, artist) => sameArtist(t.artist.name, artist) || featuredIn(t).some(n => sameArtist(n, artist));
+// Substring match, so "clean" also counts for "Cleaning Out My Closet"
+const hasWord = (title, word) => norm(title).includes(word);
+
+// Deezer's free search, via JSONP so it works from a local file
+function deezer(q, path = "search?limit=100"){
+  return new Promise((ok, fail) => {
+    const cb = "dz" + Date.now() + Math.floor(Math.random()*1e6);
+    const s = document.createElement("script");
+    const done = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { done(); fail(); }, 8000);
+    window[cb] = d => { done(); d.error ? fail() : ok(d.data || d); };
+    s.onerror = () => { done(); fail(); };
+    s.src = "https://api.deezer.com/" + path + (path.includes("?") ? "&" : "?") + "output=jsonp&callback=" + cb + (q ? "&q=" + encodeURIComponent(q) : "");
+    document.body.appendChild(s);
+  });
+}
+
+// Deezer rank runs roughly 0 to 1,000,000. Tweak these to taste.
+function score(rank){
+  if (rank >= 700000) return [30, "Chart hit"];
+  if (rank >= 450000) return [60, "Known"];
+  if (rank >= 200000) return [85, "Deep cut"];
+  return [100, "One in a krillion"];
+}
+
+function shuffle(a){ a = [...a]; for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function home(){
+  updateHud();
+  const best = Number(store("best")) || 0, total = Number(store("total")) || 0, games = Number(store("games")) || 0;
+  app.innerHTML = `<p class="muted">${ROUNDS} words · ${SECONDS} seconds each${best ? ` · best ${best}m` : ""}</p>
+    <p class="muted">Answer in one box, like: <b>song - artist</b></p>
+    ${games ? `<div class="row" style="display:block"><b>Overall: ${total.toLocaleString()}m</b><br><span class="muted">${games} dive${games === 1 ? "" : "s"} · average ${Math.round(total/games)}m · best ${best}m</span></div>` : ""}
+    <button id="go">Start dive</button>${games ? `<button id="reset" style="background:#ffffff22;color:inherit">Reset stats</button>` : ""}`;
+  if ($("reset")) $("reset").onclick = () => { if (confirm("Reset your overall score and stats?")) { ["best","total","games"].forEach(k => store(k, "0")); home(); } };
+  $("go").onclick = () => { words = pickWords(); round = 0; depth = 0; log = []; inDive = true; play(); };
+}
+function store(k, v){ try { if (v === undefined) return localStorage.getItem("songdive-"+k); localStorage.setItem("songdive-"+k, v); } catch {} }
+
+function play(){
+  left = SECONDS; busy = false; over = false; updateHud();
+  app.innerHTML = `<p class="muted">Word ${round+1} of ${ROUNDS} · ${depth}m</p>
+    <div class="word">${words[round]}</div><div class="bar"><div id="bar" style="width:100%"></div></div>
+    <form id="f"><input id="guess" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Song - Artist"><button id="sub">Dive</button><button type="button" id="skip">Skip</button></form>
+    <div id="msg"></div>`;
+  $("f").onsubmit = e => { e.preventDefault(); submit(); };
+  $("skip").onclick = () => { if (!busy) finish(null); };
+  $("guess").focus();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (busy) return;               // clock pauses while checking
+    left -= 0.1;
+    $("bar").style.width = Math.max(0, left/SECONDS*100) + "%";
+    if (left <= 0) finish(null);
+  }, 100);
+}
+
+// One box: "song - artist" (also accepts en/em dashes and "song by artist")
+function parseGuess(raw){
+  const m = raw.match(/^(.+?)\s+[-–—]\s+(.+)$/) || raw.match(/^(.+)\s+by\s+(.+)$/i);
+  return m ? [m[1].trim(), m[2].trim()] : [raw.trim(), ""];
+}
+
+async function submit(){
+  if (busy || over) return;
+  const raw = $("guess").value.trim(), word = words[round];
+  if (!raw) return;
+  const [title, artist] = parseGuess(raw);
+  if (!artist) { $("msg").textContent = 'Type it as "song - artist".'; return; }
+  if (!hasWord(title, word)) { $("msg").textContent = `That title needs "${word}" in it.`; return; }
+  busy = true; $("sub").disabled = true; $("msg").textContent = "Checking…";
+  try {
+    const clean = s => s.replace(/"/g,"");
+    // Try progressively looser searches until something matches
+    const queries = [
+      `track:"${clean(title)}" artist:"${clean(artist)}"`,
+      `${clean(title)} ${clean(artist)}`,
+      `track:"${clean(title)}"`
+    ];
+    const titleMatches = [];   // right title, artist not (yet) confirmed
+    for (const q of queries) {
+      const results = await deezer(q);
+      const candidates = results
+        .filter(t => close(key(t.title), key(title)) && hasWord(t.title, word))
+        .sort((a,b) => b.rank - a.rank);
+      const hit = candidates.find(t => artistOk(t, artist));
+      if (hit) return finish(hit);
+      titleMatches.push(...candidates);
+    }
+    // Last resort: check each song's full contributor list for the artist you named
+    for (const t of titleMatches.slice(0, 3)) {
+      try {
+        const full = await deezer("", "track/" + t.id);
+        if ((full.contributors || []).some(c => sameArtist(c.name, artist))) return finish(t);
+      } catch {}
+    }
+    $("msg").textContent = "Couldn't find that song by that artist. Check both and try again.";
+  } catch {
+    $("msg").textContent = "Couldn't reach Deezer. Check your connection and try again.";
+  }
+  busy = false; $("sub").disabled = false;
+}
+
+// Points count up, and rarer answers release more bubbles
+function celebrate(pts, tier){
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, el = $("pts");
+  if (pts && el) {
+    if (calm) el.textContent = "+" + pts + "m";
+    else {
+      const t0 = performance.now(), dur = 600 + tier * 200;
+      const step = now => {
+        if (!el.isConnected) return;
+        const p = Math.min(1, (now - t0) / dur);
+        el.textContent = "+" + Math.round(pts * (1 - Math.pow(1 - p, 3))) + "m";
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }
+  if (calm) return;
+  for (let i = 0; i < tier * 9; i++) {
+    const b = document.createElement("div"), size = 6 + Math.random() * 18;
+    b.className = "bubble";
+    b.style.cssText = `left:${Math.random()*100}vw;width:${size}px;height:${size}px;animation-duration:${2 + Math.random()*2.5}s;animation-delay:${Math.random()*0.7}s`;
+    b.onanimationend = () => b.remove();
+    document.body.appendChild(b);
+  }
+}
+
+let audio = null;
+function stopAudio(){
+  if (audio) { audio.pause(); audio = null; }
+  if ($("pv")) $("pv").textContent = "▶ Preview";
+}
+const coverOf =s => s && s.album && (s.album.cover_medium || s.album.cover_big || s.album.cover) || "";
+
+function finish(song){
+  if (over) return;
+  over = true; clearInterval(timer);
+  const [pts, label] = song ? score(song.rank) : [0, "Missed"];
+  const tier = { 30: 1, 60: 2, 85: 3, 100: 4 }[pts] || 0;
+  depth += pts; updateHud();
+  log.push({ word: words[round], song, pts });
+  document.body.style.background = `hsl(206 80% ${Math.max(5, 14 - depth/70)}%)`;
+  app.innerHTML = `<div class="pts ${tier ? "" : "miss"}" id="pts">${pts ? "+0m" : "0m"}</div>
+    <div class="pips">${[1,2,3,4].map(i => `<i class="${i <= tier ? "on" : ""}" style="animation-delay:${(0.4 + i*0.13).toFixed(2)}s"></i>`).join("")}</div>
+    <div class="badge t${tier}">${label}</div>
+    ${coverOf(song) ? `<img class="cover" src="${esc(coverOf(song))}" alt="Album cover">` : ""}
+    <p>${song ? `${esc(song.title)} — ${esc(song.artist.name)}` : `No song for "${words[round]}"`}</p>
+    ${song && song.preview ? `<button id="pv">▶ Preview</button>` : ""}
+    <button id="next">${round+1 < ROUNDS ? "Next word" : "Surface"}</button>`;
+  stopAudio();
+  celebrate(pts, tier);
+  if ($("pv")) $("pv").onclick = () => {
+    if (audio && !audio.paused) { stopAudio(); return; }
+    audio = new Audio(song.preview);
+    audio.onended = () => { if ($("pv")) $("pv").textContent = "▶ Preview"; };
+    audio.play().catch(() => {});
+    $("pv").textContent = "⏸ Stop";
+  };
+  $("next").onclick = () => { stopAudio(); round++; round < ROUNDS ? play() : end(); };
+}
+
+function end(){
+  if (depth > (Number(store("best"))||0)) store("best", depth);
+  store("total", (Number(store("total"))||0) + depth);
+  store("games", (Number(store("games"))||0) + 1);
+  inDive = false; updateHud();
+  app.innerHTML = `<div class="word">${depth}m</div>` +
+    log.map(l => `<div class="row">${coverOf(l.song) ? `<img src="${esc(coverOf(l.song))}" alt="">` : ""}<div><b>${l.word}</b> · ${l.pts}m<br><span class="muted">${l.song ? esc(l.song.title)+" — "+esc(l.song.artist.name) : "—"}</span></div></div>`).join("") +
+    `<button id="again">Dive again</button>`;
+  $("again").onclick = () => { document.body.style.background = ""; home(); };
+}
+home();
+</script>
+</body>
+</html>
