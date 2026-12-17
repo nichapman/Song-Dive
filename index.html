@@ -354,14 +354,75 @@ function stopAudio(){
   if (audio) { audio.pause(); audio = null; }
   if ($("pv")) $("pv").textContent = "▶ Preview";
 }
-// Suggestions for missed words: the best-known song with the word in its title (no remixes or live cuts)
+// Suggestions for missed words: the best-known song with the word in its title (no remixes or live cuts).
+// Two searches are merged: a title-field search and a plain popularity-ranked search.
+// Hand-picked, well-known suggestions for common words. Other words fall back to a Deezer search.
+const HINTS = {
+  love:["I Will Always Love You","Whitney Houston"], heart:["Total Eclipse of the Heart","Bonnie Tyler"], night:["A Hard Day's Night","The Beatles"],
+  baby:["...Baby One More Time","Britney Spears"], girl:["Material Girl","Madonna"], dream:["Sweet Dreams (Are Made of This)","Eurythmics"],
+  time:["Time After Time","Cyndi Lauper"], life:["Life on Mars?","David Bowie"], world:["What a Wonderful World","Louis Armstrong"],
+  fire:["Ring of Fire","Johnny Cash"], rain:["Purple Rain","Prince"], sun:["Here Comes the Sun","The Beatles"],
+  blue:["Blue (Da Ba Dee)","Eiffel 65"], home:["Take Me Home, Country Roads","John Denver"], summer:["Summer of '69","Bryan Adams"],
+  dance:["Dance Monkey","Tones and I"], light:["Blinding Lights","The Weeknd"], sweet:["Sweet Caroline","Neil Diamond"],
+  crazy:["Crazy","Gnarls Barkley"], angel:["Angels","Robbie Williams"], money:["Money, Money, Money","ABBA"],
+  star:["Starman","David Bowie"], moon:["Bad Moon Rising","Creedence Clearwater Revival"], road:["The Long and Winding Road","The Beatles"],
+  day:["Beautiful Day","U2"], man:["Rocket Man","Elton John"], woman:["Pretty Woman","Roy Orbison"],
+  boy:["Boys Don't Cry","The Cure"], little:["Little Red Corvette","Prince"], black:["Back in Black","AC/DC"],
+  red:["Red Red Wine","UB40"], white:["White Christmas","Bing Crosby"], gold:["Gold Digger","Kanye West"],
+  rock:["We Will Rock You","Queen"], music:["Don't Stop the Music","Rihanna"], song:["Song 2","Blur"],
+  party:["Party in the U.S.A.","Miley Cyrus"], tonight:["Tonight's the Night (Gonna Be Alright)","Rod Stewart"], forever:["Forever Young","Alphaville"],
+  always:["Always","Bon Jovi"], never:["Never Gonna Give You Up","Rick Astley"], again:["Try Again","Aaliyah"],
+  free:["Free Fallin'","Tom Petty"], wild:["Wild Horses","The Rolling Stones"], good:["Good Vibrations","The Beach Boys"],
+  bad:["Bad Romance","Lady Gaga"], hold:["Hold the Line","Toto"], feel:["Feel Good Inc.","Gorillaz"],
+  want:["I Want It That Way","Backstreet Boys"], need:["All You Need Is Love","The Beatles"], know:["You Know I'm No Good","Amy Winehouse"],
+  believe:["Believe","Cher"], remember:["Remember the Time","Michael Jackson"], alone:["Alone","Heart"],
+  kiss:["Kiss from a Rose","Seal"], eyes:["Bette Davis Eyes","Kim Carnes"], tears:["Tears in Heaven","Eric Clapton"],
+  sky:["Skyfall","Adele"], river:["Moon River","Andy Williams"], king:["King of Pain","The Police"],
+  queen:["Dancing Queen","ABBA"], hell:["Highway to Hell","AC/DC"], heaven:["Stairway to Heaven","Led Zeppelin"],
+  devil:["Sympathy for the Devil","The Rolling Stones"], god:["God Only Knows","The Beach Boys"], paradise:["Gangsta's Paradise","Coolio"],
+  rainbow:["Somewhere Over the Rainbow","Israel Kamakawiwo'ole"], sunshine:["Walking on Sunshine","Katrina & The Waves"], hello:["Hello","Adele"],
+  goodbye:["Goodbye Yellow Brick Road","Elton John"], mama:["Mama","Spice Girls"], friend:["You've Got a Friend","James Taylor"],
+  stay:["Stay With Me","Sam Smith"], run:["Run","Snow Patrol"], fly:["Fly Me to the Moon","Frank Sinatra"],
+  fall:["Fallin'","Alicia Keys"], falling:["Can't Help Falling in Love","Elvis Presley"], dancing:["Dancing in the Dark","Bruce Springsteen"],
+  burning:["Burning Down the House","Talking Heads"], long:["All Night Long (All Night)","Lionel Richie"], last:["Last Christmas","Wham!"],
+  first:["The First Time Ever I Saw Your Face","Roberta Flack"], happy:["Happy","Pharrell Williams"], beautiful:["Beautiful","Christina Aguilera"],
+  sorry:["Sorry","Justin Bieber"], together:["Better Together","Jack Johnson"], stand:["Stand by Me","Ben E. King"],
+  break:["Break My Heart","Dua Lipa"], broken:["Broken","Seether"], lost:["Lost on You","LP"],
+  found:["I Still Haven't Found What I'm Looking For","U2"], golden:["Golden","Harry Styles"], diamond:["Diamonds","Rihanna"],
+  winter:["Winter Wonderland","Dean Martin"], midnight:["Midnight Train to Georgia","Gladys Knight & The Pips"], morning:["Morning Has Broken","Cat Stevens"],
+  yesterday:["Yesterday","The Beatles"], tomorrow:["Tomorrow Never Knows","The Beatles"], today:["Today","The Smashing Pumpkins"],
+  sunday:["Sunday Bloody Sunday","U2"], monday:["Manic Monday","The Bangles"], friday:["Friday I'm in Love","The Cure"],
+  saturday:["Saturday Night's Alright for Fighting","Elton John"], lonely:["Lonely","Akon"], easy:["Easy on Me","Adele"],
+  hot:["Hot Stuff","Donna Summer"], cold:["Cold as Ice","Foreigner"], high:["High Hopes","Panic! at the Disco"],
+  down:["Down Under","Men at Work"], honey:["Honey","Mariah Carey"], sugar:["Sugar","Maroon 5"],
+  shine:["Shine","Take That"], rose:["Roses","OutKast"], flower:["Flowers","Miley Cyrus"],
+  wind:["Wind of Change","Scorpions"], storm:["Riders on the Storm","The Doors"], thunder:["Thunder","Imagine Dragons"],
+  ocean:["Ocean Drive","Duke Dumont"], island:["Islands in the Stream","Kenny Rogers"], america:["American Pie","Don McLean"],
+  london:["London Calling","The Clash"], highway:["Life Is a Highway","Tom Cochrane"], fool:["Only Fools Rush In","Elvis Presley"],
+  lady:["Lady in Red","Chris de Burgh"], away:["Fly Away","Lenny Kravitz"], blind:["Blinded by the Light","Manfred Mann's Earth Band"],
+  cry:["Don't Cry","Guns N' Roses"], shout:["Twist and Shout","The Beatles"], touch:["U Can't Touch This","MC Hammer"]
+};
 const hintCache = {};
+const dirty = /\b(remix|live|version|karaoke|cover|instrumental|remaster(?:ed)?|acoustic|edit|mix)\b/i;
 function loadHint(word){
-  if (!hintCache[word]) hintCache[word] = deezer(`track:"${word}"`).then(rs => {
-    const ok = rs.filter(t => t.artist && hasWord(t.title, word) && !/remix|live|version|karaoke|cover|instrumental|remaster|acoustic|edit\b/i.test(t.title))
-                 .sort((a, b) => b.rank - a.rank);
-    return ok[0] || null;
-  }).catch(() => { delete hintCache[word]; return null; });
+  const cur = HINTS[word];
+  if (cur && !hintCache[word]) {                    // curated: show it straight away, add cover and preview if Deezer finds the same song
+    const base = { title: cur[0], artist: { name: cur[1] }, album: {}, preview: "" };
+    hintCache[word] = deezer(`track:"${cur[0].replace(/"/g, "")}" artist:"${cur[1].replace(/"/g, "")}"`)
+      .then(rs => rs.find(t => t.artist && close(key(t.title), key(cur[0])) && sameArtist(t.artist.name, cur[1])) || base)
+      .catch(() => base);
+  }
+  if (!hintCache[word]) hintCache[word] = Promise.all([
+    deezer(`track:"${word}"`).catch(() => null),
+    deezer(word).catch(() => null)
+  ]).then(([a, b]) => {
+    if (!a && !b) { delete hintCache[word]; return undefined; }          // network trouble: allow a retry later
+    const seen = new Set();
+    const pool = [...(a || []), ...(b || [])]
+      .filter(t => t && t.artist && t.title && !seen.has(t.id) && seen.add(t.id) && hasWord(t.title, word))
+      .sort((x, y) => y.rank - x.rank);
+    return pool.find(t => !dirty.test(t.title)) || pool[0] || null;       // null = nothing suitable found
+  });
   return hintCache[word];
 }
 function showHint(entry){
@@ -369,7 +430,7 @@ function showHint(entry){
   loadHint(entry.word).then(h => {
     if (h) entry.hint = { title: h.title, artist: h.artist.name };    // kept for the end-of-dive summary
     if (!el || !el.isConnected) return;
-    if (!h) { el.remove(); return; }
+    if (!h) { el.innerHTML = `<span class="muted">${h === undefined ? "Couldn't load a suggestion. Check your connection." : "No suggestion found for this word."}</span>`; return; }
     const cover = coverOf(h);
     el.innerHTML = (cover ? `<img src="${esc(cover)}" alt="">` : "") +
       `<div><span class="muted">💡 You could have said</span><br><b>${esc(h.title)}</b><br><span class="muted">${esc(h.artist.name)}</span></div>` +
